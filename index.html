@@ -1,0 +1,1348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="widget-name" content="Inventory Checker">
+    <meta name="widget-description" content="Store inventory lookup for NAPA Auto Parts">
+    <meta name="widget-tags" content="Operations">
+    <title>NAPA Inventory Checker</title>
+    <style>
+        :root {
+            --primary: var(--sb-brand, #CC0000);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text: #1f2937;
+            --text-light: #6b7280;
+            --bg: #ffffff;
+            --bg-gray: #f9fafb;
+            --border: #e5e7eb;
+        }
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --primary: var(--sb-brand, #e53e3e);
+                --success: #34d399;
+                --warning: #fbbf24;
+                --danger: #f87171;
+                --text: #f3f4f6;
+                --text-light: #9ca3af;
+                --bg: #1f2937;
+                --bg-gray: #111827;
+                --border: #374151;
+            }
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--bg-gray);
+            padding: 1rem;
+            color: var(--text);
+            min-height: 100vh;
+        }
+        .cw-header {
+            background: var(--bg);
+            border-radius: 12px;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .cw-header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+        h1 { font-size: 1.25rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .cw-subtitle { font-size: 0.85rem; color: var(--text-light); }
+        .cw-alert-badge {
+            background: var(--danger);
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 0.2rem 0.5rem;
+            border-radius: 10px;
+            white-space: nowrap;
+        }
+        .cw-stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+        }
+        .cw-stat {
+            background: var(--bg);
+            padding: 0.75rem 0.5rem;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .cw-stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .cw-stat-label {
+            font-size: 0.65rem;
+            color: var(--text-light);
+            text-transform: uppercase;
+            margin-top: 0.25rem;
+        }
+        .search-box {
+            display: flex;
+            gap: 0.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .search-box input {
+            flex: 1;
+            padding: 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 1rem;
+            background: var(--bg);
+            color: var(--text);
+        }
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+        .scan-btn {
+            padding: 0.75rem 1rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 1.25rem;
+            cursor: pointer;
+        }
+        .filter-chips {
+            display: flex;
+            gap: 0.5rem;
+            overflow-x: auto;
+            padding-bottom: 0.25rem;
+            margin-bottom: 1rem;
+            -webkit-overflow-scrolling: touch;
+        }
+        .filter-chip {
+            padding: 0.4rem 0.75rem;
+            border-radius: 20px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+        }
+        .filter-chip.active {
+            background: var(--primary);
+            color: white;
+            border-color: var(--primary);
+        }
+        .product-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.75rem;
+        }
+        @media (min-width: 500px) {
+            .product-grid { grid-template-columns: repeat(2, 1fr); }
+        }
+        .product-card {
+            background: var(--bg);
+            border-radius: 12px;
+            padding: 1rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .product-card:active { transform: scale(0.98); }
+        .product-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 0.5rem;
+        }
+        .product-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+            line-height: 1.3;
+            flex: 1;
+            margin-right: 0.5rem;
+        }
+        .product-author {
+            font-size: 0.8rem;
+            color: var(--text-light);
+            margin-bottom: 0.5rem;
+        }
+        .product-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .cw-badge {
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 10px;
+            text-transform: uppercase;
+        }
+        .cw-badge-oil { background: #fef3c7; color: #92400e; }
+        .cw-badge-brakes { background: #fee2e2; color: #991b1b; }
+        .cw-badge-batteries { background: #dbeafe; color: #1e40af; }
+        .cw-badge-filters { background: #d1fae5; color: #065f46; }
+        .cw-badge-accessories { background: #ede9fe; color: #5b21b6; }
+        .stock-badge {
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.2rem 0.5rem;
+            border-radius: 10px;
+        }
+        .stock-in { background: #d1fae5; color: #065f46; }
+        .stock-low { background: #fef3c7; color: #92400e; }
+        .stock-out { background: #fee2e2; color: #991b1b; }
+        .stock-order { background: #dbeafe; color: #1e40af; }
+        .product-stock {
+            font-size: 0.8rem;
+        }
+        .product-shelf {
+            font-size: 0.75rem;
+            color: var(--text-light);
+            margin-top: 0.25rem;
+        }
+        .no-results {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-light);
+            font-size: 0.95rem;
+            grid-column: 1 / -1;
+        }
+        .detail-view {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: var(--bg-gray);
+            z-index: 100;
+            display: none;
+            overflow-y: auto;
+            padding: 1rem;
+        }
+        .detail-view.active { display: block; }
+        .back-btn {
+            background: none;
+            border: none;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0.5rem;
+            margin: -0.5rem 0 0.5rem -0.5rem;
+            color: var(--text);
+        }
+        .detail-product-header {
+            background: var(--bg);
+            border-radius: 12px;
+            padding: 1.25rem;
+            margin-bottom: 0.75rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+        .detail-product-name {
+            font-size: 1.25rem;
+            font-weight: 700;
+            margin-bottom: 0.25rem;
+        }
+        .detail-product-author {
+            font-size: 0.9rem;
+            color: var(--text-light);
+            margin-bottom: 0.75rem;
+        }
+        .detail-stock-number {
+            font-size: 2.5rem;
+            font-weight: 700;
+        }
+        .detail-stock-label {
+            font-size: 0.8rem;
+            color: var(--text-light);
+            margin-top: 0.25rem;
+        }
+        .detail-section {
+            background: var(--bg);
+            padding: 1rem;
+            border-radius: 12px;
+            margin-bottom: 0.75rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .detail-section-title {
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-light);
+            margin-bottom: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+        .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+            border-bottom: 1px solid var(--bg-gray);
+            font-size: 0.9rem;
+        }
+        .detail-row:last-child { border: none; }
+        .detail-row-label { color: var(--text-light); }
+        .detail-row-value { font-weight: 600; text-align: right; }
+        .detail-actions {
+            display: grid;
+            gap: 0.5rem;
+            margin-top: 0.75rem;
+        }
+        .cw-btn {
+            width: 100%;
+            padding: 0.75rem;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+        }
+        .cw-btn-primary { background: var(--primary); color: white; }
+        .cw-btn-secondary { background: var(--bg-gray); color: var(--text); border: 1px solid var(--border); }
+        .cw-toast {
+            position: fixed;
+            bottom: -60px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1f2937;
+            color: #f9fafb;
+            padding: 0.75rem 1.25rem;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            transition: bottom 0.3s;
+            z-index: 200;
+            white-space: nowrap;
+        }
+        .cw-toast.show { bottom: 1.5rem; }
+        @media (prefers-color-scheme: dark) {
+            .cw-toast { background: #f9fafb; color: #1f2937; }
+        }
+    </style>
+</head>
+<body>
+    <div id="listView">
+        <div class="cw-header">
+            <div class="cw-header-top">
+                <div>
+                    <h1 data-i18n="title">🔧 NAPA Inventory</h1>
+                    <p class="cw-subtitle" data-i18n="subtitle">Store #4821 – Main Street</p>
+                </div>
+                <span class="cw-alert-badge" id="alertBadge"></span>
+            </div>
+        </div>
+
+        <div class="cw-stats" id="statsBar"></div>
+
+        <div class="search-box">
+            <input type="text" id="searchInput" data-i18n-placeholder="searchPlaceholder" placeholder="Search part name, brand, or part number" oninput="filterProducts()">
+            <button class="scan-btn" onclick="scanPartNumber()">📷</button>
+        </div>
+
+        <div class="filter-chips" id="filterChips"></div>
+
+        <div class="product-grid" id="productGrid"></div>
+    </div>
+
+    <div id="detailView" class="detail-view">
+        <button class="back-btn" onclick="closeDetail()">←</button>
+        <div id="detailContent"></div>
+    </div>
+
+    <div class="cw-toast" id="toast"></div>
+
+    <script>
+    // — Language detection —
+    const LANG = (() => {
+        const l = navigator.language || '';
+        if (l.startsWith('de')) return 'de';
+        if (l.startsWith('fr')) return 'fr';
+        if (l.startsWith('es')) return 'es';
+        if (l.startsWith('ja')) return 'ja';
+        if (l === 'en-GB') return 'en-GB';
+        return 'en-US';
+    })();
+    document.documentElement.lang = LANG;
+
+    const LOCALE = {
+        'de': 'de-DE', 'fr': 'fr-FR', 'es': 'es-ES',
+        'ja': 'ja-JP', 'en-GB': 'en-GB', 'en-US': 'en-US'
+    }[LANG];
+
+    const CURRENCY = {
+        'de': 'EUR', 'fr': 'EUR', 'es': 'EUR',
+        'ja': 'JPY', 'en-GB': 'GBP', 'en-US': 'USD'
+    }[LANG];
+
+    const HOUR12 = LANG === 'en-GB' || LANG === 'en-US';
+
+    // — Translations —
+    const T = {
+        de: {
+            title: "🔧 NAPA Inventar",
+            subtitle: "Filiale #4821 – Hauptstraße",
+            alertItems: "${n} Artikel kritisch",
+            statInStock: "Auf Lager",
+            statLowStock: "Wenig",
+            statOutOfStock: "Vergriffen",
+            statOnOrder: "Bestellt",
+            searchPlaceholder: "Teile-Nr., Marke oder Bezeichnung suchen",
+            catAll: "Alle",
+            catOil: "🛢️ Öl & Flüssigkeiten",
+            catBrakes: "🛑 Bremsen",
+            catBatteries: "🔋 Batterien",
+            catFilters: "🔩 Filter",
+            catAccessories: "🔧 Zubehör",
+            statusInStock: "Auf Lager",
+            statusLowStock: "Wenig",
+            statusOutOfStock: "Vergriffen",
+            statusOnOrder: "Bestellt",
+            units: "Stk.",
+            noResults: "Keine Artikel gefunden",
+            sectionStock: "BESTAND",
+            sectionInfo: "PRODUKTINFO",
+            sectionOrder: "BESTELLUNG",
+            labelCurrentStock: "Aktueller Bestand",
+            labelMinStock: "Mindestbestand",
+            labelShelf: "Standort",
+            labelLastRestocked: "Zuletzt aufgefüllt",
+            labelCategory: "Kategorie",
+            labelPartNumber: "Teilenummer",
+            labelPrice: "Preis",
+            labelBrand: "Marke / Hersteller",
+            labelOnOrder: "Bestellmenge",
+            labelETA: "Voraussichtliche Lieferung",
+            labelOrderedBy: "Bestellt von",
+            btnReorder: "📦 Nachbestellen",
+            btnAdjustStock: "✏️ Bestand korrigieren",
+            btnCheckStores: "🏪 Andere Filialen",
+            toastReorder: "Nachbestellung aufgegeben",
+            toastAdjustStock: "Bestand aktualisiert",
+            otherStoresTitle: "Verfügbarkeit in anderen Filialen:",
+            storeAtlanta: "Atlanta – Peachtree",
+            storeCharlotte: "Charlotte – Central Ave",
+            storeNashville: "Nashville – Broadway",
+            oil: "Öl & Flüssigkeiten",
+            brakes: "Bremsen",
+            batteries: "Batterien",
+            filters: "Filter",
+            accessories: "Zubehör",
+            stockLabel: "Bestand",
+        },
+        fr: {
+            title: "🔧 NAPA Inventaire",
+            subtitle: "Magasin #4821 – Rue Principale",
+            alertItems: "${n} articles critiques",
+            statInStock: "En stock",
+            statLowStock: "Stock faible",
+            statOutOfStock: "Épuisé",
+            statOnOrder: "Commandé",
+            searchPlaceholder: "Chercher référence, marque ou désignation",
+            catAll: "Tous",
+            catOil: "🛢️ Huiles & Liquides",
+            catBrakes: "🛑 Freins",
+            catBatteries: "🔋 Batteries",
+            catFilters: "🔩 Filtres",
+            catAccessories: "🔧 Accessoires",
+            statusInStock: "En stock",
+            statusLowStock: "Stock faible",
+            statusOutOfStock: "Épuisé",
+            statusOnOrder: "Commandé",
+            units: "pcs",
+            noResults: "Aucun article trouvé",
+            sectionStock: "STOCK",
+            sectionInfo: "INFO PRODUIT",
+            sectionOrder: "COMMANDE",
+            labelCurrentStock: "Stock actuel",
+            labelMinStock: "Stock minimum",
+            labelShelf: "Emplacement",
+            labelLastRestocked: "Dernier réapprovisionnement",
+            labelCategory: "Catégorie",
+            labelPartNumber: "Référence",
+            labelPrice: "Prix",
+            labelBrand: "Marque / Fabricant",
+            labelOnOrder: "Quantité commandée",
+            labelETA: "Livraison prévue",
+            labelOrderedBy: "Commandé par",
+            btnReorder: "📦 Commander",
+            btnAdjustStock: "✏️ Corriger le stock",
+            btnCheckStores: "🏪 Autres magasins",
+            toastReorder: "Commande passée",
+            toastAdjustStock: "Stock mis à jour",
+            otherStoresTitle: "Disponibilité dans les autres magasins :",
+            storeAtlanta: "Atlanta – Peachtree",
+            storeCharlotte: "Charlotte – Central Ave",
+            storeNashville: "Nashville – Broadway",
+            oil: "Huiles & Liquides",
+            brakes: "Freins",
+            batteries: "Batteries",
+            filters: "Filtres",
+            accessories: "Accessoires",
+            stockLabel: "Stock",
+        },
+        es: {
+            title: "🔧 NAPA Inventario",
+            subtitle: "Tienda #4821 – Calle Principal",
+            alertItems: "${n} artículos críticos",
+            statInStock: "En stock",
+            statLowStock: "Stock bajo",
+            statOutOfStock: "Agotado",
+            statOnOrder: "Pedido",
+            searchPlaceholder: "Buscar número de pieza, marca o descripción",
+            catAll: "Todos",
+            catOil: "🛢️ Aceites y Líquidos",
+            catBrakes: "🛑 Frenos",
+            catBatteries: "🔋 Baterías",
+            catFilters: "🔩 Filtros",
+            catAccessories: "🔧 Accesorios",
+            statusInStock: "En stock",
+            statusLowStock: "Stock bajo",
+            statusOutOfStock: "Agotado",
+            statusOnOrder: "Pedido",
+            units: "uds.",
+            noResults: "No se encontraron artículos",
+            sectionStock: "STOCK",
+            sectionInfo: "INFO DEL PRODUCTO",
+            sectionOrder: "PEDIDO",
+            labelCurrentStock: "Stock actual",
+            labelMinStock: "Stock mínimo",
+            labelShelf: "Ubicación",
+            labelLastRestocked: "Último reabastecimiento",
+            labelCategory: "Categoría",
+            labelPartNumber: "Número de pieza",
+            labelPrice: "Precio",
+            labelBrand: "Marca / Fabricante",
+            labelOnOrder: "Cantidad pedida",
+            labelETA: "Entrega prevista",
+            labelOrderedBy: "Pedido por",
+            btnReorder: "📦 Pedir",
+            btnAdjustStock: "✏️ Corregir stock",
+            btnCheckStores: "🏪 Otras tiendas",
+            toastReorder: "Pedido realizado",
+            toastAdjustStock: "Stock actualizado",
+            otherStoresTitle: "Disponibilidad en otras tiendas:",
+            storeAtlanta: "Atlanta – Peachtree",
+            storeCharlotte: "Charlotte – Central Ave",
+            storeNashville: "Nashville – Broadway",
+            oil: "Aceites y Líquidos",
+            brakes: "Frenos",
+            batteries: "Baterías",
+            filters: "Filtros",
+            accessories: "Accesorios",
+            stockLabel: "Stock",
+        },
+        ja: {
+            title: "🔧 NAPA 在庫管理",
+            subtitle: "店舗 #4821 – メインストリート",
+            alertItems: "${n}件の要注意商品",
+            statInStock: "在庫あり",
+            statLowStock: "在庫少",
+            statOutOfStock: "在庫切れ",
+            statOnOrder: "発注中",
+            searchPlaceholder: "部品番号、ブランド、品名で検索",
+            catAll: "すべて",
+            catOil: "🛢️ オイル・液剤",
+            catBrakes: "🛑 ブレーキ",
+            catBatteries: "🔋 バッテリー",
+            catFilters: "🔩 フィルター",
+            catAccessories: "🔧 アクセサリー",
+            statusInStock: "在庫あり",
+            statusLowStock: "在庫少",
+            statusOutOfStock: "在庫切れ",
+            statusOnOrder: "発注中",
+            units: "個",
+            noResults: "商品が見つかりません",
+            sectionStock: "在庫状況",
+            sectionInfo: "商品情報",
+            sectionOrder: "発注情報",
+            labelCurrentStock: "現在の在庫",
+            labelMinStock: "最低在庫数",
+            labelShelf: "棚の場所",
+            labelLastRestocked: "最終入荷日",
+            labelCategory: "カテゴリー",
+            labelPartNumber: "部品番号",
+            labelPrice: "価格",
+            labelBrand: "ブランド / メーカー",
+            labelOnOrder: "発注数",
+            labelETA: "入荷予定日",
+            labelOrderedBy: "発注者",
+            btnReorder: "📦 再発注",
+            btnAdjustStock: "✏️ 在庫修正",
+            btnCheckStores: "🏪 他店舗を確認",
+            toastReorder: "再発注を送信しました",
+            toastAdjustStock: "在庫を更新しました",
+            otherStoresTitle: "他店舗の在庫状況：",
+            storeAtlanta: "アトランタ – ピーチツリー",
+            storeCharlotte: "シャーロット – セントラル",
+            storeNashville: "ナッシュビル – ブロードウェイ",
+            oil: "オイル・液剤",
+            brakes: "ブレーキ",
+            batteries: "バッテリー",
+            filters: "フィルター",
+            accessories: "アクセサリー",
+            stockLabel: "在庫",
+        },
+        'en-GB': {
+            title: "🔧 NAPA Inventory",
+            subtitle: "Store #4821 – Main Street",
+            alertItems: "${n} items critical",
+            statInStock: "In Stock",
+            statLowStock: "Low Stock",
+            statOutOfStock: "Out of Stock",
+            statOnOrder: "On Order",
+            searchPlaceholder: "Search part name, brand, or part number",
+            catAll: "All",
+            catOil: "🛢️ Oil & Fluids",
+            catBrakes: "🛑 Brakes",
+            catBatteries: "🔋 Batteries",
+            catFilters: "🔩 Filters",
+            catAccessories: "🔧 Accessories",
+            statusInStock: "In Stock",
+            statusLowStock: "Low Stock",
+            statusOutOfStock: "Out of Stock",
+            statusOnOrder: "On Order",
+            units: "units",
+            noResults: "No parts found",
+            sectionStock: "STOCK",
+            sectionInfo: "PRODUCT INFO",
+            sectionOrder: "ORDER",
+            labelCurrentStock: "Current Stock",
+            labelMinStock: "Min. Stock",
+            labelShelf: "Location",
+            labelLastRestocked: "Last Restocked",
+            labelCategory: "Category",
+            labelPartNumber: "Part Number",
+            labelPrice: "Price",
+            labelBrand: "Brand / Manufacturer",
+            labelOnOrder: "Qty on Order",
+            labelETA: "Expected Delivery",
+            labelOrderedBy: "Ordered By",
+            btnReorder: "📦 Reorder",
+            btnAdjustStock: "✏️ Adjust Stock",
+            btnCheckStores: "🏪 Other Stores",
+            toastReorder: "Reorder request submitted",
+            toastAdjustStock: "Stock updated",
+            otherStoresTitle: "Availability at other stores:",
+            storeAtlanta: "Atlanta – Peachtree",
+            storeCharlotte: "Charlotte – Central Ave",
+            storeNashville: "Nashville – Broadway",
+            oil: "Oil & Fluids",
+            brakes: "Brakes",
+            batteries: "Batteries",
+            filters: "Filters",
+            accessories: "Accessories",
+            stockLabel: "Stock",
+        },
+        'en-US': {
+            title: "🔧 NAPA Inventory",
+            subtitle: "Store #4821 – Main Street",
+            alertItems: "${n} items critical",
+            statInStock: "In Stock",
+            statLowStock: "Low Stock",
+            statOutOfStock: "Out of Stock",
+            statOnOrder: "On Order",
+            searchPlaceholder: "Search part name, brand, or part number",
+            catAll: "All",
+            catOil: "🛢️ Oil & Fluids",
+            catBrakes: "🛑 Brakes",
+            catBatteries: "🔋 Batteries",
+            catFilters: "🔩 Filters",
+            catAccessories: "🔧 Accessories",
+            statusInStock: "In Stock",
+            statusLowStock: "Low Stock",
+            statusOutOfStock: "Out of Stock",
+            statusOnOrder: "On Order",
+            units: "units",
+            noResults: "No parts found",
+            sectionStock: "STOCK",
+            sectionInfo: "PRODUCT INFO",
+            sectionOrder: "ORDER",
+            labelCurrentStock: "Current Stock",
+            labelMinStock: "Min. Stock",
+            labelShelf: "Location",
+            labelLastRestocked: "Last Restocked",
+            labelCategory: "Category",
+            labelPartNumber: "Part Number",
+            labelPrice: "Price",
+            labelBrand: "Brand / Manufacturer",
+            labelOnOrder: "Qty on Order",
+            labelETA: "Expected Delivery",
+            labelOrderedBy: "Ordered By",
+            btnReorder: "📦 Reorder",
+            btnAdjustStock: "✏️ Adjust Stock",
+            btnCheckStores: "🏪 Other Stores",
+            toastReorder: "Reorder request submitted",
+            toastAdjustStock: "Stock updated",
+            otherStoresTitle: "Availability at other stores:",
+            storeAtlanta: "Atlanta – Peachtree",
+            storeCharlotte: "Charlotte – Central Ave",
+            storeNashville: "Nashville – Broadway",
+            oil: "Oil & Fluids",
+            brakes: "Brakes",
+            batteries: "Batteries",
+            filters: "Filters",
+            accessories: "Accessories",
+            stockLabel: "Stock",
+        },
+    };
+    const t = T[LANG] ?? T['en-US'];
+
+    // — Template helper —
+    function tr(key, vars = {}) {
+        let s = t[key] || key;
+        for (const [k, v] of Object.entries(vars)) {
+            s = s.replace(`\${${k}}`, v);
+        }
+        return s;
+    }
+
+    // — Data-array helper —
+    const LANG_SUFFIX = {
+        'de': 'De', 'fr': 'Fr', 'es': 'Es', 'ja': 'Ja',
+        'en-GB': '', 'en-US': ''
+    };
+    function loc(obj, key) {
+        const suffix = LANG_SUFFIX[LANG] || '';
+        return (suffix ? obj[key + suffix] : undefined) || obj[key];
+    }
+
+    // — Formatters —
+    const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short', year: 'numeric' });
+    const priceFmt = new Intl.NumberFormat(LOCALE, { style: 'currency', currency: CURRENCY });
+
+    // — Date helpers (anchor mock data to "now" so it always feels recent) —
+    const _now = new Date();
+    const daysAgo = n => { const d = new Date(_now); d.setDate(d.getDate() - n); return d; };
+    const daysFromNow = n => { const d = new Date(_now); d.setDate(d.getDate() + n); return d; };
+
+    // — Product data —
+    const products = [
+        {
+            id: 1,
+            name: "Full Synthetic Motor Oil 5W-30 (5 qt)",
+            nameDe: "Vollsynthetisches Motoröl 5W-30 (5 qt)",
+            nameFr: "Huile moteur synthétique 5W-30 (5 qt)",
+            nameEs: "Aceite de motor sintético 5W-30 (5 qt)",
+            nameJa: "全合成エンジンオイル 5W-30（5クォート）",
+            author: "Castrol GTX",
+            category: "oil",
+            isbn: "NAPA-75130",
+            price: 28.99,
+            stock: 24,
+            minStock: 12,
+            shelf: "Aisle 1, Bay A",
+            shelfDe: "Gang 1, Fach A",
+            shelfFr: "Allée 1, Baie A",
+            shelfEs: "Pasillo 1, Bahía A",
+            shelfJa: "通路1、棚A",
+            lastRestocked: daysAgo(1),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 2,
+            name: "Conventional Motor Oil 10W-40 (1 qt)",
+            nameDe: "Mineralisches Motoröl 10W-40 (1 qt)",
+            nameFr: "Huile moteur classique 10W-40 (1 qt)",
+            nameEs: "Aceite de motor convencional 10W-40 (1 qt)",
+            nameJa: "従来型エンジンオイル 10W-40（1クォート）",
+            author: "Pennzoil",
+            category: "oil",
+            isbn: "NAPA-10440",
+            price: 7.49,
+            stock: 3,
+            minStock: 10,
+            shelf: "Aisle 1, Bay B",
+            shelfDe: "Gang 1, Fach B",
+            shelfFr: "Allée 1, Baie B",
+            shelfEs: "Pasillo 1, Bahía B",
+            shelfJa: "通路1、棚B",
+            lastRestocked: daysAgo(5),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 3,
+            name: "Brake Fluid DOT 3 (32 oz)",
+            nameDe: "Bremsflüssigkeit DOT 3 (32 oz)",
+            nameFr: "Liquide de frein DOT 3 (32 oz)",
+            nameEs: "Líquido de frenos DOT 3 (32 oz)",
+            nameJa: "ブレーキフルード DOT 3（32オンス）",
+            author: "Prestone",
+            category: "oil",
+            isbn: "NAPA-AS400",
+            price: 9.99,
+            stock: 0,
+            minStock: 6,
+            shelf: "Aisle 1, Bay C",
+            shelfDe: "Gang 1, Fach C",
+            shelfFr: "Allée 1, Baie C",
+            shelfEs: "Pasillo 1, Bahía C",
+            shelfJa: "通路1、棚C",
+            lastRestocked: daysAgo(7),
+            onOrderQty: 12,
+            onOrderEta: daysFromNow(2),
+            orderedBy: "Mike Torres",
+        },
+        {
+            id: 4,
+            name: "Ceramic Disc Brake Pads – Front (Set of 4)",
+            nameDe: "Keramik-Bremsbeläge vorne (4er-Set)",
+            nameFr: "Plaquettes de frein céramique avant (jeu de 4)",
+            nameEs: "Pastillas de freno cerámicas delanteras (juego de 4)",
+            nameJa: "セラミックディスクブレーキパッド フロント（4枚セット）",
+            author: "Wagner ThermoQuiet",
+            category: "brakes",
+            isbn: "NAPA-MX1301",
+            price: 54.99,
+            stock: 8,
+            minStock: 4,
+            shelf: "Aisle 3, Bay A",
+            shelfDe: "Gang 3, Fach A",
+            shelfFr: "Allée 3, Baie A",
+            shelfEs: "Pasillo 3, Bahía A",
+            shelfJa: "通路3、棚A",
+            lastRestocked: daysAgo(3),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 5,
+            name: "Semi-Metallic Brake Pads – Rear (Set of 4)",
+            nameDe: "Halbmetallische Bremsbeläge hinten (4er-Set)",
+            nameFr: "Plaquettes semi-métalliques arrière (jeu de 4)",
+            nameEs: "Pastillas semimetálicas traseras (juego de 4)",
+            nameJa: "セミメタリックブレーキパッド リア（4枚セット）",
+            author: "Bosch QuietCast",
+            category: "brakes",
+            isbn: "NAPA-BC905",
+            price: 42.99,
+            stock: 2,
+            minStock: 4,
+            shelf: "Aisle 3, Bay B",
+            shelfDe: "Gang 3, Fach B",
+            shelfFr: "Allée 3, Baie B",
+            shelfEs: "Pasillo 3, Bahía B",
+            shelfJa: "通路3、棚B",
+            lastRestocked: daysAgo(6),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 6,
+            name: "Vented Brake Rotor – Front",
+            nameDe: "Belüftete Bremsscheibe vorne",
+            nameFr: "Disque de frein ventilé avant",
+            nameEs: "Disco de freno ventilado delantero",
+            nameJa: "ベンテッドブレーキローター フロント",
+            author: "ACDelco",
+            category: "brakes",
+            isbn: "NAPA-18A2367",
+            price: 38.99,
+            stock: 5,
+            minStock: 3,
+            shelf: "Aisle 3, Bay C",
+            shelfDe: "Gang 3, Fach C",
+            shelfFr: "Allée 3, Baie C",
+            shelfEs: "Pasillo 3, Bahía C",
+            shelfJa: "通路3、棚C",
+            lastRestocked: daysAgo(2),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 7,
+            name: "12V Car Battery – Group 35 (650 CCA)",
+            nameDe: "12V Autobatterie – Gruppe 35 (650 CCA)",
+            nameFr: "Batterie voiture 12V – Groupe 35 (650 ADF)",
+            nameEs: "Batería de auto 12V – Grupo 35 (650 CCA)",
+            nameJa: "12V カーバッテリー グループ35（650 CCA）",
+            author: "NAPA Legend",
+            category: "batteries",
+            isbn: "NAPA-8235",
+            price: 129.99,
+            stock: 6,
+            minStock: 4,
+            shelf: "Aisle 5, Battery Display",
+            shelfDe: "Gang 5, Batterie-Display",
+            shelfFr: "Allée 5, Présentoir batteries",
+            shelfEs: "Pasillo 5, Expositor baterías",
+            shelfJa: "通路5、バッテリーコーナー",
+            lastRestocked: daysAgo(2),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 8,
+            name: "AGM Battery – Group 48 (760 CCA)",
+            nameDe: "AGM-Batterie – Gruppe 48 (760 CCA)",
+            nameFr: "Batterie AGM – Groupe 48 (760 ADF)",
+            nameEs: "Batería AGM – Grupo 48 (760 CCA)",
+            nameJa: "AGMバッテリー グループ48（760 CCA）",
+            author: "Optima RedTop",
+            category: "batteries",
+            isbn: "NAPA-8048",
+            price: 219.99,
+            stock: 1,
+            minStock: 3,
+            shelf: "Aisle 5, Battery Display",
+            shelfDe: "Gang 5, Batterie-Display",
+            shelfFr: "Allée 5, Présentoir batteries",
+            shelfEs: "Pasillo 5, Expositor baterías",
+            shelfJa: "通路5、バッテリーコーナー",
+            lastRestocked: daysAgo(4),
+            onOrderQty: 4,
+            onOrderEta: daysFromNow(3),
+            orderedBy: "Sandra Lee",
+        },
+        {
+            id: 9,
+            name: "Oil Filter – Standard",
+            nameDe: "Ölfilter – Standard",
+            nameFr: "Filtre à huile – Standard",
+            nameEs: "Filtro de aceite – Estándar",
+            nameJa: "オイルフィルター スタンダード",
+            author: "NAPA Gold",
+            category: "filters",
+            isbn: "NAPA-1515",
+            price: 8.99,
+            stock: 30,
+            minStock: 15,
+            shelf: "Aisle 2, Bay A",
+            shelfDe: "Gang 2, Fach A",
+            shelfFr: "Allée 2, Baie A",
+            shelfEs: "Pasillo 2, Bahía A",
+            shelfJa: "通路2、棚A",
+            lastRestocked: daysAgo(1),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 10,
+            name: "Engine Air Filter",
+            nameDe: "Motorluftfilter",
+            nameFr: "Filtre à air moteur",
+            nameEs: "Filtro de aire del motor",
+            nameJa: "エンジンエアフィルター",
+            author: "K&N",
+            category: "filters",
+            isbn: "NAPA-33-2304",
+            price: 24.99,
+            stock: 0,
+            minStock: 6,
+            shelf: "Aisle 2, Bay B",
+            shelfDe: "Gang 2, Fach B",
+            shelfFr: "Allée 2, Baie B",
+            shelfEs: "Pasillo 2, Bahía B",
+            shelfJa: "通路2、棚B",
+            lastRestocked: daysAgo(5),
+            onOrderQty: 8,
+            onOrderEta: daysFromNow(4),
+            orderedBy: "James Ortega",
+        },
+        {
+            id: 11,
+            name: "Cabin Air Filter",
+            nameDe: "Innenraumluftfilter",
+            nameFr: "Filtre d'habitacle",
+            nameEs: "Filtro de habitáculo",
+            nameJa: "キャビンエアフィルター",
+            author: "Fram",
+            category: "filters",
+            isbn: "NAPA-CF10285",
+            price: 19.99,
+            stock: 11,
+            minStock: 6,
+            shelf: "Aisle 2, Bay C",
+            shelfDe: "Gang 2, Fach C",
+            shelfFr: "Allée 2, Baie C",
+            shelfEs: "Pasillo 2, Bahía C",
+            shelfJa: "通路2、棚C",
+            lastRestocked: daysAgo(3),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 12,
+            name: "All-Season Wiper Blades 22\"",
+            nameDe: "Ganzjahres-Scheibenwischer 22\"",
+            nameFr: "Balais d'essuie-glace toutes saisons 22\"",
+            nameEs: "Escobillas limpiaparabrisas todo tiempo 22\"",
+            nameJa: "オールシーズンワイパーブレード 22インチ",
+            author: "Bosch Icon",
+            category: "accessories",
+            isbn: "NAPA-26A22",
+            price: 18.99,
+            stock: 14,
+            minStock: 8,
+            shelf: "Aisle 4, Front Display",
+            shelfDe: "Gang 4, Eingangs-Display",
+            shelfFr: "Allée 4, Présentoir entrée",
+            shelfEs: "Pasillo 4, Expositor frontal",
+            shelfJa: "通路4、正面ディスプレイ",
+            lastRestocked: daysAgo(2),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 13,
+            name: "Jumper Cables 20 ft / 6-Gauge",
+            nameDe: "Starthilfekabel 6 m / 6-AWG",
+            nameFr: "Câbles de démarrage 6 m / 6 AWG",
+            nameEs: "Cables de arranque 6 m / calibre 6",
+            nameJa: "ジャンパーケーブル 6m / 6ゲージ",
+            author: "Deka",
+            category: "accessories",
+            isbn: "NAPA-JC20",
+            price: 34.99,
+            stock: 7,
+            minStock: 4,
+            shelf: "Aisle 4, Bay B",
+            shelfDe: "Gang 4, Fach B",
+            shelfFr: "Allée 4, Baie B",
+            shelfEs: "Pasillo 4, Bahía B",
+            shelfJa: "通路4、棚B",
+            lastRestocked: daysAgo(4),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 14,
+            name: "Antifreeze / Coolant – 50/50 Pre-Mixed (1 gal)",
+            nameDe: "Frostschutzmittel – 50/50 fertiggemischt (1 gal)",
+            nameFr: "Liquide de refroidissement 50/50 prêt à l'emploi (1 gal)",
+            nameEs: "Anticongelante 50/50 premezclado (1 gal)",
+            nameJa: "不凍液／クーラント 50/50 プレミックス（1ガロン）",
+            author: "Prestone",
+            category: "oil",
+            isbn: "NAPA-AF2100",
+            price: 17.99,
+            stock: 18,
+            minStock: 8,
+            shelf: "Aisle 1, Bay D",
+            shelfDe: "Gang 1, Fach D",
+            shelfFr: "Allée 1, Baie D",
+            shelfEs: "Pasillo 1, Bahía D",
+            shelfJa: "通路1、棚D",
+            lastRestocked: daysAgo(2),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+        {
+            id: 15,
+            name: "Fuel System Cleaner (12 oz)",
+            nameDe: "Kraftstoffsystemreiniger (12 oz)",
+            nameFr: "Nettoyant système carburant (12 oz)",
+            nameEs: "Limpiador del sistema de combustible (12 oz)",
+            nameJa: "フューエルシステムクリーナー（12オンス）",
+            author: "Lucas Oil",
+            category: "accessories",
+            isbn: "NAPA-10013",
+            price: 11.99,
+            stock: 0,
+            minStock: 6,
+            shelf: "Aisle 4, Bay A",
+            shelfDe: "Gang 4, Fach A",
+            shelfFr: "Allée 4, Baie A",
+            shelfEs: "Pasillo 4, Bahía A",
+            shelfJa: "通路4、棚A",
+            lastRestocked: daysAgo(8),
+            onOrderQty: 0,
+            onOrderEta: null,
+            orderedBy: null,
+        },
+    ];
+
+    // — State —
+    let activeCategory = 'all';
+    let searchQuery = '';
+
+    // — Helpers —
+    function getStatus(p) {
+        if (p.stock === 0) return 'out';
+        if (p.stock <= p.minStock) return 'low';
+        return 'in';
+    }
+
+    function getStatusLabel(status) {
+        const map = { 'in': t.statusInStock, 'low': t.statusLowStock, 'out': t.statusOutOfStock };
+        return map[status] || status;
+    }
+
+    function getCategoryLabel(cat) {
+        const map = { oil: t.oil, brakes: t.brakes, batteries: t.batteries, filters: t.filters, accessories: t.accessories };
+        return map[cat] || cat;
+    }
+
+    function applySBBrand() {
+        var sb = getComputedStyle(document.documentElement).getPropertyValue('--sb-brand').trim();
+        if (sb) { document.documentElement.style.setProperty('--primary', sb); return; }
+        try {
+            sb = window.parent.getComputedStyle(window.parent.document.documentElement)
+                .getPropertyValue('--sb-brand').trim();
+            if (sb) document.documentElement.style.setProperty('--primary', sb);
+        } catch (e) { /* cross-origin */ }
+    }
+
+    function applyTranslations() {
+        document.querySelectorAll('[data-i18n]').forEach(el => {
+            const key = el.dataset.i18n;
+            if (t[key] !== undefined) el.textContent = t[key];
+        });
+        document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+            const key = el.dataset.i18nPlaceholder;
+            if (t[key] !== undefined) el.placeholder = t[key];
+        });
+    }
+
+    // — Rendering —
+    function renderStats() {
+        const inStock = products.filter(p => getStatus(p) === 'in').length;
+        const lowStock = products.filter(p => getStatus(p) === 'low').length;
+        const outOfStock = products.filter(p => getStatus(p) === 'out').length;
+        const onOrder = products.filter(p => p.onOrderQty > 0).length;
+        const critical = lowStock + outOfStock;
+
+        document.getElementById('alertBadge').textContent = critical > 0 ? tr('alertItems', { n: critical }) : '';
+
+        document.getElementById('statsBar').innerHTML = `
+            <div class="cw-stat">
+                <div class="cw-stat-value" style="color: var(--success);">${inStock}</div>
+                <div class="cw-stat-label">${t.statInStock}</div>
+            </div>
+            <div class="cw-stat">
+                <div class="cw-stat-value" style="color: var(--warning);">${lowStock}</div>
+                <div class="cw-stat-label">${t.statLowStock}</div>
+            </div>
+            <div class="cw-stat">
+                <div class="cw-stat-value" style="color: var(--danger);">${outOfStock}</div>
+                <div class="cw-stat-label">${t.statOutOfStock}</div>
+            </div>
+            <div class="cw-stat">
+                <div class="cw-stat-value" style="color: var(--primary);">${onOrder}</div>
+                <div class="cw-stat-label">${t.statOnOrder}</div>
+            </div>
+        `;
+    }
+
+    function renderFilterChips() {
+        const cats = [
+            { key: 'all', label: t.catAll },
+            { key: 'oil', label: t.catOil },
+            { key: 'brakes', label: t.catBrakes },
+            { key: 'batteries', label: t.catBatteries },
+            { key: 'filters', label: t.catFilters },
+            { key: 'accessories', label: t.catAccessories },
+        ];
+        document.getElementById('filterChips').innerHTML = cats.map(c =>
+            `<button class="filter-chip${c.key === activeCategory ? ' active' : ''}" onclick="setCategory('${c.key}')">${c.label}</button>`
+        ).join('');
+    }
+
+    function setCategory(cat) {
+        activeCategory = cat;
+        renderFilterChips();
+        renderProducts();
+    }
+
+    function filterProducts() {
+        searchQuery = document.getElementById('searchInput').value.toLowerCase();
+        renderProducts();
+    }
+
+    function getFilteredProducts() {
+        return products.filter(p => {
+            if (activeCategory !== 'all' && p.category !== activeCategory) return false;
+            if (searchQuery) {
+                const name = loc(p, 'name').toLowerCase();
+                const author = (p.author || '').toLowerCase();
+                const isbn = (p.isbn || '').toLowerCase();
+                if (!name.includes(searchQuery) && !author.includes(searchQuery) && !isbn.includes(searchQuery)) return false;
+            }
+            return true;
+        });
+    }
+
+    function renderProducts() {
+        const filtered = getFilteredProducts();
+        const grid = document.getElementById('productGrid');
+        if (filtered.length === 0) {
+            grid.innerHTML = `<div class="no-results">${t.noResults}</div>`;
+            return;
+        }
+        grid.innerHTML = filtered.map(p => {
+            const status = getStatus(p);
+            const stockColor = status === 'in' ? 'var(--success)' : status === 'low' ? 'var(--warning)' : 'var(--danger)';
+            return `
+            <div class="product-card" onclick="showDetail(${p.id})">
+                <div class="product-card-header">
+                    <div class="product-name">${loc(p, 'name')}</div>
+                    <span class="stock-badge stock-${status}">${getStatusLabel(status)}</span>
+                </div>
+                <div class="product-author">${p.author}</div>
+                <div class="product-meta">
+                    <span class="cw-badge cw-badge-${p.category}">${getCategoryLabel(p.category)}</span>
+                    <span class="product-stock" style="color: ${stockColor}; font-weight: 600;">${p.stock} ${t.units}</span>
+                </div>
+                <div class="product-shelf">📍 ${loc(p, 'shelf')}</div>
+            </div>`;
+        }).join('');
+    }
+
+    // — Detail view —
+    function showDetail(id) {
+        const p = products.find(x => x.id === id);
+        if (!p) return;
+        const status = getStatus(p);
+        const stockColor = status === 'in' ? 'var(--success)' : status === 'low' ? 'var(--warning)' : 'var(--danger)';
+
+        let orderSection = '';
+        if (p.onOrderQty > 0) {
+            orderSection = `
+            <div class="detail-section" style="border-left: 3px solid var(--primary);">
+                <div class="detail-section-title">${t.sectionOrder}</div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelOnOrder}</span>
+                    <span class="detail-row-value">${p.onOrderQty} ${t.units}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelETA}</span>
+                    <span class="detail-row-value">${dateFmt.format(new Date(p.onOrderEta))}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelOrderedBy}</span>
+                    <span class="detail-row-value">${p.orderedBy}</span>
+                </div>
+            </div>`;
+        }
+
+        document.getElementById('detailContent').innerHTML = `
+            <div class="detail-product-header">
+                <span class="cw-badge cw-badge-${p.category}" style="margin-bottom: 0.75rem; display: inline-block;">${getCategoryLabel(p.category)}</span>
+                <div class="detail-product-name">${loc(p, 'name')}</div>
+                <div class="detail-product-author">${p.author}</div>
+                <div class="detail-stock-number" style="color: ${stockColor};">${p.stock}</div>
+                <div class="detail-stock-label">${t.stockLabel} (${t.labelMinStock}: ${p.minStock})</div>
+                <div style="margin-top: 0.5rem;">
+                    <span class="stock-badge stock-${status}">${getStatusLabel(status)}</span>
+                    ${p.onOrderQty > 0 ? `<span class="stock-badge stock-order" style="margin-left: 0.25rem;">${t.statusOnOrder}</span>` : ''}
+                </div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">${t.sectionStock}</div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelCurrentStock}</span>
+                    <span class="detail-row-value" style="color: ${stockColor};">${p.stock} ${t.units}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelMinStock}</span>
+                    <span class="detail-row-value">${p.minStock} ${t.units}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelShelf}</span>
+                    <span class="detail-row-value">📍 ${loc(p, 'shelf')}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelLastRestocked}</span>
+                    <span class="detail-row-value">${dateFmt.format(new Date(p.lastRestocked))}</span>
+                </div>
+            </div>
+
+            <div class="detail-section">
+                <div class="detail-section-title">${t.sectionInfo}</div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelCategory}</span>
+                    <span class="detail-row-value">${getCategoryLabel(p.category)}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelPartNumber}</span>
+                    <span class="detail-row-value">${p.isbn}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelPrice}</span>
+                    <span class="detail-row-value">${priceFmt.format(p.price)}</span>
+                </div>
+                <div class="detail-row">
+                    <span class="detail-row-label">${t.labelBrand}</span>
+                    <span class="detail-row-value">${p.author}</span>
+                </div>
+            </div>
+
+            ${orderSection}
+
+            <div class="detail-actions">
+                <button class="cw-btn cw-btn-primary" onclick="reorder(${p.id})">${t.btnReorder}</button>
+                <button class="cw-btn cw-btn-secondary" onclick="adjustStock(${p.id})">${t.btnAdjustStock}</button>
+                <button class="cw-btn cw-btn-secondary" onclick="checkOtherStores(${p.id})">${t.btnCheckStores}</button>
+            </div>
+        `;
+        document.getElementById('detailView').classList.add('active');
+    }
+
+    function closeDetail() {
+        document.getElementById('detailView').classList.remove('active');
+    }
+
+    // — Toast —
+    function showToast(msg) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    // — Actions —
+    function reorder(id) {
+        showToast(t.toastReorder);
+    }
+
+    function adjustStock(id) {
+        showToast(t.toastAdjustStock);
+    }
+
+    function checkOtherStores(id) {
+        const q1 = Math.floor(Math.random() * 15);
+        const q2 = Math.floor(Math.random() * 10);
+        const q3 = Math.floor(Math.random() * 8);
+        const msg = `${t.otherStoresTitle}\n\n📍 ${t.storeAtlanta}: ${q1} ${t.units}\n📍 ${t.storeCharlotte}: ${q2} ${t.units}\n📍 ${t.storeNashville}: ${q3} ${t.units}`;
+        alert(msg);
+    }
+
+    function scanPartNumber() {
+        const randomProduct = products[Math.floor(Math.random() * products.length)];
+        document.getElementById('searchInput').value = randomProduct.isbn;
+        searchQuery = randomProduct.isbn.toLowerCase();
+        renderProducts();
+    }
+
+    // — Init —
+    function init() {
+        applySBBrand();
+        applyTranslations();
+        renderStats();
+        renderFilterChips();
+        renderProducts();
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+    </script>
+<!-- Widget usage counter — see CLAUDE.md -->
+<script>(function(){try{if(location.search.indexOf('preview=1')!==-1)return;var n=location.pathname.split('/').pop();if(!n||n==='index.html')return;var url='https://widget-counter.klauejohann.workers.dev/bump/'+encodeURIComponent(n);if(navigator.sendBeacon)navigator.sendBeacon(url);else fetch(url,{method:'POST',keepalive:true}).catch(function(){});var k='widgetCounts',c=JSON.parse(localStorage.getItem(k)||'{}');c[n]=(c[n]||0)+1;localStorage.setItem(k,JSON.stringify(c));}catch(e){}})();</script>
+</body>
+</html>
